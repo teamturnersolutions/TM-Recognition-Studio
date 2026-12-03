@@ -59,6 +59,25 @@ export function validateTemplateManifest(raw: unknown): TemplateManifest {
     throw new Error('Template manifest must define positive numeric canvas dimensions.');
   }
 
+  const layoutMode = raw.layoutMode === 'card-deck' ? 'card-deck' : 'grid';
+
+  if (layoutMode === 'card-deck') {
+    if (!isRecord(raw.cardTheme)) {
+      throw new Error('Card-deck template manifest must define a "cardTheme" object.');
+    }
+    if (!isValidNormalizedRect(raw.cardTheme.cardRect)) {
+      throw new Error('Card-deck template manifest has invalid "cardTheme.cardRect".');
+    }
+    if (
+      !isRecord(raw.cardTheme.winnerBanner) ||
+      !isValidNormalizedRect(raw.cardTheme.winnerBanner.rect) ||
+      !isValidNormalizedRect(raw.cardTheme.winnerBanner.cardRect)
+    ) {
+      throw new Error('Card-deck template manifest has invalid "cardTheme.winnerBanner" coordinates.');
+    }
+    return raw as unknown as TemplateManifest;
+  }
+
   if (!isRecord(raw.slides) || !isRecord(raw.slides.nominees) || !isRecord(raw.slides.winner)) {
     throw new Error('Template manifest must define both "nominees" and "winner" slides.');
   }
@@ -161,9 +180,12 @@ export async function loadTemplatePackage(manifestPath: string): Promise<LoadedT
   const manifest = validateTemplateManifest(rawManifest);
   const basePath = getBaseDirectory(manifestPath);
 
+  const nomineesAsset = manifest.slides.nominees.background.asset.trim();
+  const winnerAsset = manifest.slides.winner.background.asset.trim();
+
   const [nomineesBg, winnerBg] = await Promise.all([
-    loadTemplateImage(`${basePath}${manifest.slides.nominees.background.asset}`),
-    loadTemplateImage(`${basePath}${manifest.slides.winner.background.asset}`),
+    nomineesAsset ? loadTemplateImage(`${basePath}${nomineesAsset}`) : Promise.resolve(null),
+    winnerAsset ? loadTemplateImage(`${basePath}${winnerAsset}`) : Promise.resolve(null),
     loadTemplateFonts(manifest, basePath),
   ]);
 

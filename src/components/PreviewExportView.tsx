@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { renderSlide } from '../engine/slideRenderer';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { buildSlideList, renderSlide } from '../engine/slideRenderer';
 import { exportCombinedPdf } from '../export/pdfExporter';
-import { exportSlidePng } from '../export/pngExporter';
+import { exportAllSlidesPng, exportSlidePng } from '../export/pngExporter';
 import type { ValidationResult } from '../types/recognition';
-import type { LoadedTemplatePackage, SlideKey } from '../types/template';
+import type { LoadedTemplatePackage } from '../types/template';
 
 interface PreviewExportViewProps {
   validation: ValidationResult;
@@ -16,12 +16,28 @@ export function PreviewExportView({
   activeTemplate,
   onReturnToEdit,
 }: PreviewExportViewProps) {
-  const [activeSlide, setActiveSlide] = useState<SlideKey>('nominees');
-  const [exporting, setExporting] = useState<'nominees' | 'winner' | 'pdf' | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [exporting, setExporting] = useState<'current-png' | 'all-png' | 'pdf' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const slides = useMemo(() => {
+    if (!validation.valid || !validation.normalized) {
+      return [];
+    }
+    return buildSlideList(validation.normalized, activeTemplate.manifest);
+  }, [validation, activeTemplate.manifest]);
+
+  const safeIndex = slides.length > 0 ? Math.min(activeIndex, slides.length - 1) : 0;
+  const activeSlideSpec = slides[safeIndex] ?? null;
+
+  useEffect(() => {
+    if (activeIndex !== safeIndex) {
+      setActiveIndex(safeIndex);
+    }
+  }, [activeIndex, safeIndex]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -29,7 +45,7 @@ export function PreviewExportView({
       return;
     }
 
-    if (!validation.valid || !validation.normalized) {
+    if (!validation.valid || !validation.normalized || !activeSlideSpec) {
       canvas.width = 0;
       canvas.height = 0;
       return;
@@ -43,7 +59,7 @@ export function PreviewExportView({
       if (cancelled || !canvasRef.current || !validation.normalized) {
         return;
       }
-      renderSlide(canvasRef.current, validation.normalized, activeTemplate, activeSlide);
+      renderSlide(canvasRef.current, validation.normalized, activeTemplate, activeSlideSpec);
     };
 
     void draw();
@@ -51,9 +67,8 @@ export function PreviewExportView({
     return () => {
       cancelled = true;
     };
-  }, [validation, activeTemplate, activeSlide]);
+  }, [validation, activeTemplate, activeSlideSpec]);
 
-  // Clear preview render buffer on unmount
   useEffect(() => {
     const canvas = canvasRef.current;
     return () => {
@@ -64,7 +79,7 @@ export function PreviewExportView({
     };
   }, []);
 
-  if (!validation.valid || !validation.normalized) {
+  if (!validation.valid || !validation.normalized || !activeSlideSpec) {
     return (
       <section className="rounded-xl border border-amber-800/70 bg-slate-900 p-6 shadow-sm">
         <h2 className="text-lg font-bold text-white">Recognition Data Incomplete</h2>
@@ -91,19 +106,31 @@ export function PreviewExportView({
   const normalizedData = validation.normalized;
   const { width, height } = activeTemplate.manifest.canvas;
 
-  const handleExportPng = async (slideKey: SlideKey) => {
+  const handleExportCurrentPng = async () => {
     setExportError(null);
     setExportSuccess(null);
-    setExporting(slideKey);
+    setExporting('current-png');
     try {
-      await exportSlidePng(normalizedData, activeTemplate, slideKey);
+      await exportSlidePng(normalizedData, activeTemplate, activeSlideSpec);
       setExportSuccess(
-        slideKey === 'nominees'
-          ? 'Downloaded Slide 1 PNG (1920 × 1080).'
-          : 'Downloaded Slide 2 PNG (1920 × 1080).',
+        `Downloaded "${activeSlideSpec.shortLabel}" PNG (${width} × ${height}).`,
       );
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'PNG export failed.');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportAllPngs = async () => {
+    setExportError(null);
+    setExportSuccess(null);
+    setExporting('all-png');
+    try {
+      const count = await exportAllSlidesPng(normalizedData, activeTemplate);
+      setExportSuccess(`Downloaded all ${count} slide PNGs (${width} × ${height}).`);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Batch PNG export failed.');
     } finally {
       setExporting(null);
     }
@@ -114,8 +141,10 @@ export function PreviewExportView({
     setExportSuccess(null);
     setExporting('pdf');
     try {
-      await exportCombinedPdf(normalizedData, activeTemplate);
-      setExportSuccess('Downloaded combined 2-page PDF (16:9 widescreen).');
+      const pages = await exportCombinedPdf(normalizedData, activeTemplate);
+      setExportSuccess(
+        `Downloaded combined ${pages}-page PDF (16:9 widescreen).`,
+      );
     } catch (error) {
       setExportError(error instanceof Error ? error.message : 'PDF export failed.');
     } finally {
@@ -128,32 +157,24 @@ export function PreviewExportView({
       {/* Top toolbar: Slide switcher + Return to editing */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm">
         <div role="tablist" aria-label="Slide selector" className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSlide === 'nominees'}
-            onClick={() => setActiveSlide('nominees')}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              activeSlide === 'nominees'
-                ? 'bg-[#b90404] text-white shadow-xs'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
-            }`}
-          >
-            Slide 1: {activeTemplate.manifest.slides.nominees.title}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeSlide === 'winner'}
-            onClick={() => setActiveSlide('winner')}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              activeSlide === 'winner'
-                ? 'bg-[#b90404] text-white shadow-xs'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
-            }`}
-          >
-            Slide 2: {activeTemplate.manifest.slides.winner.title}
-          </button>
+          {slides.map((slide, idx) => (
+            <button
+              key={slide.id}
+              type="button"
+              role="tab"
+              aria-selected={safeIndex === idx}
+              onClick={() => setActiveIndex(idx)}
+              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+                safeIndex === idx
+                  ? slide.kind === 'winner-card' || slide.kind === 'winner-grid'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-[#b90404] text-white shadow-xs'
+                  : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+              }`}
+            >
+              {slide.shortLabel}
+            </button>
+          ))}
         </div>
 
         <button
@@ -169,14 +190,34 @@ export function PreviewExportView({
       <section className="rounded-xl border border-slate-800 bg-slate-900 p-4 shadow-sm sm:p-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
           <span className="font-semibold text-white">
-            {activeSlide === 'nominees'
-              ? `Slide 1 of 2 — ${activeTemplate.manifest.slides.nominees.title}`
-              : `Slide 2 of 2 — ${activeTemplate.manifest.slides.winner.title}`}
+            Slide {safeIndex + 1} of {slides.length} &mdash; {activeSlideSpec.title}
             {normalizedData.recognitionPeriod ? ` (${normalizedData.recognitionPeriod})` : ''}
           </span>
-          <span className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-200">
-            Rendered Canvas: {width} &times; {height} px &middot; 16:9
-          </span>
+          <div className="flex items-center gap-2">
+            {slides.length > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safeIndex === 0}
+                  onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
+                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                >
+                  &larr; Prev
+                </button>
+                <button
+                  type="button"
+                  disabled={safeIndex >= slides.length - 1}
+                  onClick={() => setActiveIndex((i) => Math.min(slides.length - 1, i + 1))}
+                  className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                >
+                  Next &rarr;
+                </button>
+              </div>
+            )}
+            <span className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-[11px] text-slate-200">
+              {width} &times; {height} px &middot; 16:9
+            </span>
+          </div>
         </div>
 
         <div className="mx-auto w-full max-w-5xl overflow-hidden rounded-lg bg-black shadow-2xl ring-1 ring-white/10">
@@ -184,11 +225,7 @@ export function PreviewExportView({
             ref={canvasRef}
             width={width}
             height={height}
-            aria-label={
-              activeSlide === 'nominees'
-                ? 'Preview of BJ’s Team Member Nominees slide'
-                : 'Preview of BJ’s Team Member of the Month slide'
-            }
+            aria-label={`Preview of ${activeSlideSpec.title}`}
             className="block aspect-video h-auto w-full"
           />
         </div>
@@ -209,34 +246,38 @@ export function PreviewExportView({
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className={`grid gap-3 ${slides.length > 1 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <button
             type="button"
             disabled={exporting !== null}
-            onClick={() => handleExportPng('nominees')}
+            onClick={handleExportCurrentPng}
             className="flex flex-col items-start rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-left transition hover:border-slate-500 hover:bg-slate-800 disabled:opacity-60"
           >
             <span className="text-sm font-semibold text-white">
-              {exporting === 'nominees' ? 'Exporting Slide 1…' : 'Download Slide 1 (PNG)'}
+              {exporting === 'current-png' ? 'Exporting PNG…' : 'Download Current Slide (PNG)'}
             </span>
             <span className="mt-0.5 text-xs text-slate-400">
-              Nominees 3&times;2 Grid &middot; 1920&times;1080
+              {activeSlideSpec.shortLabel} &middot; 1920&times;1080
             </span>
           </button>
 
-          <button
-            type="button"
-            disabled={exporting !== null}
-            onClick={() => handleExportPng('winner')}
-            className="flex flex-col items-start rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-left transition hover:border-slate-500 hover:bg-slate-800 disabled:opacity-60"
-          >
-            <span className="text-sm font-semibold text-white">
-              {exporting === 'winner' ? 'Exporting Slide 2…' : 'Download Slide 2 (PNG)'}
-            </span>
-            <span className="mt-0.5 text-xs text-slate-400">
-              Team Member of the Month &middot; 1920&times;1080
-            </span>
-          </button>
+          {slides.length > 1 && (
+            <button
+              type="button"
+              disabled={exporting !== null}
+              onClick={handleExportAllPngs}
+              className="flex flex-col items-start rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-left transition hover:border-slate-500 hover:bg-slate-800 disabled:opacity-60"
+            >
+              <span className="text-sm font-semibold text-white">
+                {exporting === 'all-png'
+                  ? 'Exporting All PNGs…'
+                  : `Download All ${slides.length} Slides (PNG)`}
+              </span>
+              <span className="mt-0.5 text-xs text-slate-400">
+                Individual 1920&times;1080 PNG files
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -248,7 +289,7 @@ export function PreviewExportView({
               {exporting === 'pdf' ? 'Building PDF…' : 'Download Combined PDF'}
             </span>
             <span className="mt-0.5 text-xs text-red-100">
-              Both slides &middot; 2 pages (16:9)
+              All {slides.length} {slides.length === 1 ? 'slide' : 'slides'} &middot; 16:9 widescreen
             </span>
           </button>
         </div>

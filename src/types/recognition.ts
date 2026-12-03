@@ -1,7 +1,11 @@
+export const MIN_NOMINEE_COUNT = 1 as const;
+export const DEFAULT_NOMINEE_COUNT = 6 as const;
+export const MAX_NOMINEE_COUNT = 12 as const;
 export const NOMINEE_COUNT = 6 as const;
 
 export const CHAR_LIMITS = {
   nomineeName: 40,
+  nomineeLocation: 32,
   recognitionPeriod: 32,
   storeDepartment: 48,
   category: 48,
@@ -35,21 +39,17 @@ export interface NomineeInput {
   id: string;
   name: string;
   photo: UploadedPhoto | null;
+  location: string;
+  recognizedFor: string;
+  story: string;
 }
-
-export type SixNominees = [
-  NomineeInput,
-  NomineeInput,
-  NomineeInput,
-  NomineeInput,
-  NomineeInput,
-  NomineeInput,
-];
 
 export interface RecognitionSessionState {
   selectedTemplateId: string;
   recognitionPeriod: string;
-  nominees: SixNominees;
+  cardCount: number;
+  includeWinnerSlide: boolean;
+  nominees: NomineeInput[];
   winnerIndex: number | null;
   winnerStoreDepartment: string;
   winnerCategory: string;
@@ -60,12 +60,16 @@ export interface NormalizedNominee {
   slotIndex: number;
   name: string;
   photo: DecodedImageSource | null;
+  location: string;
+  recognizedFor: string;
+  story: string;
 }
 
 export interface NormalizedWinner {
   slotIndex: number;
   name: string;
   photo: DecodedImageSource | null;
+  location: string;
   storeDepartment: string;
   category: string;
   summary: string;
@@ -73,8 +77,9 @@ export interface NormalizedWinner {
 
 export interface NormalizedRecognitionData {
   recognitionPeriod?: string;
+  includeWinnerSlide: boolean;
   nominees: ReadonlyArray<NormalizedNominee>;
-  winner: NormalizedWinner;
+  winner: NormalizedWinner | null;
 }
 
 export interface ValidationError {

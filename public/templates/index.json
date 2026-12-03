@@ -2,6 +2,10 @@
   "schemaVersion": "1.0",
   "templates": [
     {
+      "id": "bjs-spotlight-cards",
+      "manifestPath": "/templates/bjs-spotlight-cards/manifest.json"
+    },
+    {
       "id": "bjs-spotlight",
       "manifestPath": "/templates/bjs-spotlight/manifest.json"
     }

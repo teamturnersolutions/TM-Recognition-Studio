@@ -2,7 +2,7 @@
  * Strictly caches ONLY static application shell assets and read-only template packages.
  * Never caches blob:, data:, POST requests, or any user recognition data.
  */
-const CACHE_NAME = 'tm-spotlight-studio-v0.2.0';
+const CACHE_NAME = 'tm-spotlight-studio-v0.3.1';
 
 const APP_SHELL_URLS = [
   '/',
@@ -13,6 +13,11 @@ const APP_SHELL_URLS = [
   '/icons/icon-512.png',
   '/icons/icon-bjs.png',
   '/templates/index.json',
+  '/templates/bjs-spotlight-cards/manifest.json',
+  '/templates/bjs-spotlight-cards/fonts/inter-latin-400-normal.woff2',
+  '/templates/bjs-spotlight-cards/fonts/inter-latin-400-italic.woff2',
+  '/templates/bjs-spotlight-cards/fonts/inter-latin-600-normal.woff2',
+  '/templates/bjs-spotlight-cards/fonts/inter-latin-700-normal.woff2',
   '/templates/bjs-spotlight/manifest.json',
   '/templates/bjs-spotlight/nominees-background-modified.jpg',
   '/templates/bjs-spotlight/winner-background-modified.jpg',

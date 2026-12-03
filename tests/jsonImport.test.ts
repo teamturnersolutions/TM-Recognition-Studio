@@ -8,13 +8,26 @@ import { validatePhotoUrl } from '../src/media/photoProcessor';
 import { useRecognitionSession } from '../src/state/useRecognitionSession';
 
 describe('parseRecognitionJson', () => {
-  it('parses the canonical sample JSON cleanly', () => {
-    const draft = parseRecognitionJson(buildSampleRecognitionJson());
+  it('parses the canonical card-deck sample JSON cleanly', () => {
+    const draft = parseRecognitionJson(buildSampleRecognitionJson('card-deck'), 12);
+
+    expect(draft.recognitionPeriod).toBe('November 2026');
+    expect(draft.includeWinnerSlide).toBe(true);
+    expect(draft.nominees).toHaveLength(4);
+    expect(draft.nominees[0]?.name).toBe('Neil Terhune');
+    expect(draft.nominees[0]?.location).toBe('DC 546');
+    expect(draft.nominees[0]?.recognizedFor).toBe('Drive for Results');
+    expect(draft.winnerIndex).toBe(0);
+    expect(draft.warnings).toHaveLength(0);
+  });
+
+  it('parses the classic 6-nominee grid sample JSON cleanly', () => {
+    const draft = parseRecognitionJson(buildSampleRecognitionJson('grid'), 6);
 
     expect(draft.recognitionPeriod).toBe('November 2026');
     expect(draft.nominees).toHaveLength(6);
-    expect(draft.nominees[0].name).toBe('Caleb Okafor');
-    expect(draft.nominees[4].name).toBe('Marcus Vance');
+    expect(draft.nominees[0]?.name).toBe('Caleb Okafor');
+    expect(draft.nominees[4]?.name).toBe('Marcus Vance');
     expect(draft.winnerIndex).toBe(4);
     expect(draft.winnerCategory).toBe('Go the Extra Mile');
     expect(draft.winnerSummary).toContain('peak weekend hours');
@@ -38,7 +51,7 @@ describe('parseRecognitionJson', () => {
       summary: 'Always jumps in to support every department.',
     });
 
-    const draft = parseRecognitionJson(json);
+    const draft = parseRecognitionJson(json, 6);
 
     expect(draft.recognitionPeriod).toBe('December 2026');
     expect(draft.nominees[0].photoUrl).toBe('https://example.com/1.jpg');
@@ -69,7 +82,7 @@ describe('useRecognitionSession JSON import behavior', () => {
     const { result } = renderHook(() => useRecognitionSession('bjs-spotlight'));
 
     await act(async () => {
-      const summary = await result.current.importFromJsonText(buildSampleRecognitionJson());
+      const summary = await result.current.importFromJsonText(buildSampleRecognitionJson('grid'));
       expect(summary.populatedNominees).toBe(6);
       expect(summary.photoUrlsRequested).toBe(0);
     });

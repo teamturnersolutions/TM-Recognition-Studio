@@ -1,0 +1,94 @@
+{
+  "schemaVersion": "1.0",
+  "id": "bjs-spotlight-cards",
+  "name": "BJ's Recognition Spotlight — Card View",
+  "version": "1.0.0",
+  "description": "Clean executive card view (1 spotlight card per slide) supporting flexible team member counts and an optional celebratory Monthly Winner slide.",
+  "layoutMode": "card-deck",
+  "defaultNominees": 4,
+  "maxNominees": 12,
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "fonts": [
+    {
+      "family": "StudioSans",
+      "weight": 400,
+      "style": "normal",
+      "src": "fonts/inter-latin-400-normal.woff2"
+    },
+    {
+      "family": "StudioSans",
+      "weight": 400,
+      "style": "italic",
+      "src": "fonts/inter-latin-400-italic.woff2"
+    },
+    {
+      "family": "StudioSans",
+      "weight": 600,
+      "style": "normal",
+      "src": "fonts/inter-latin-600-normal.woff2"
+    },
+    {
+      "family": "StudioSans",
+      "weight": 700,
+      "style": "normal",
+      "src": "fonts/inter-latin-700-normal.woff2"
+    }
+  ],
+  "cardTheme": {
+    "slideBackdrop": "#B81822",
+    "cardSurface": "#FFFFFF",
+    "cardBorder": "#E2E6EC",
+    "accentPrimary": "#B81822",
+    "accentPrimaryDark": "#8F0F17",
+    "accentGold": "#EAB308",
+    "headerTitle": "BJ'S RECOGNITION SPOTLIGHT",
+    "storyHeading": "THE RECOGNITION STORY",
+    "nameColor": "#232931",
+    "locationColor": "#4B5563",
+    "pillBackground": "#FEF7EA",
+    "pillBorder": "#F1C478",
+    "pillTextColor": "#9A5E0A",
+    "storyBackground": "#F5F6F8",
+    "storyTextColor": "#1F2937",
+    "placeholderBackground": "#D6DBE2",
+    "placeholderForeground": "#6B7280",
+    "fontFamily": "StudioSans",
+    "cardRect": { "x": 0.045, "y": 0.055, "width": 0.91, "height": 0.89, "borderRadius": 0.022 },
+    "winnerBanner": {
+      "text": "CONGRATULATIONS TO OUR MONTHLY WINNER",
+      "backgroundStart": "#B81822",
+      "backgroundEnd": "#8C0E16",
+      "borderGold": "#F5B82E",
+      "textColor": "#FFFFFF",
+      "rect": { "x": 0.09, "y": 0.036, "width": 0.82, "height": 0.115, "borderRadius": 0.018 },
+      "cardRect": { "x": 0.09, "y": 0.175, "width": 0.82, "height": 0.785, "borderRadius": 0.022 },
+      "cardBorderColor": "#E8BF68",
+      "balloonColors": ["#C8102E", "#EAB308", "#E0314B", "#F59E0B", "#CBD5E1"]
+    }
+  },
+  "slides": {
+    "nominees": {
+      "title": "BJ's Recognition Spotlight",
+      "background": {
+        "asset": "",
+        "fit": "fill",
+        "backdropColor": "#B81822"
+      },
+      "imageRegions": [],
+      "textRegions": []
+    },
+    "winner": {
+      "title": "Monthly Winner Spotlight",
+      "background": {
+        "asset": "",
+        "fit": "fill",
+        "backdropColor": "#F1F3F6"
+      },
+      "imageRegions": [],
+      "textRegions": []
+    }
+  }
+}

@@ -1,4 +1,5 @@
 export type SlideKey = 'nominees' | 'winner';
+export type TemplateLayoutMode = 'grid' | 'card-deck';
 
 export interface NormalizedRect {
   x: number;
@@ -88,6 +89,41 @@ export interface SlideDefinition {
   textRegions: TextRegionSpec[];
 }
 
+export interface CardWinnerBannerSpec {
+  text: string;
+  backgroundStart: string;
+  backgroundEnd: string;
+  borderGold: string;
+  textColor: string;
+  rect: NormalizedRect;
+  cardRect: NormalizedRect;
+  cardBorderColor: string;
+  balloonColors: string[];
+}
+
+export interface CardSlideThemeSpec {
+  slideBackdrop: string;
+  cardSurface: string;
+  cardBorder: string;
+  accentPrimary: string;
+  accentPrimaryDark: string;
+  accentGold: string;
+  headerTitle: string;
+  storyHeading: string;
+  nameColor: string;
+  locationColor: string;
+  pillBackground: string;
+  pillBorder: string;
+  pillTextColor: string;
+  storyBackground: string;
+  storyTextColor: string;
+  placeholderBackground: string;
+  placeholderForeground: string;
+  fontFamily: string;
+  cardRect: NormalizedRect;
+  winnerBanner: CardWinnerBannerSpec;
+}
+
 export interface TemplateFontAsset {
   family: string;
   weight: number;
@@ -101,11 +137,15 @@ export interface TemplateManifest {
   name: string;
   version: string;
   description?: string;
+  layoutMode?: TemplateLayoutMode;
+  defaultNominees?: number;
+  maxNominees?: number;
   canvas: {
     width: number;
     height: number;
   };
   fonts: TemplateFontAsset[];
+  cardTheme?: CardSlideThemeSpec;
   slides: {
     nominees: SlideDefinition;
     winner: SlideDefinition;
@@ -125,5 +165,14 @@ export interface TemplateRegistry {
 export interface LoadedTemplatePackage {
   manifest: TemplateManifest;
   basePath: string;
-  backgrounds: Record<SlideKey, HTMLImageElement>;
+  backgrounds: Record<SlideKey, HTMLImageElement | null>;
+}
+
+export interface RenderedSlideSpec {
+  id: string;
+  kind: 'nominees-grid' | 'nominee-card' | 'winner-grid' | 'winner-card';
+  title: string;
+  shortLabel: string;
+  filenameBase: string;
+  nomineeIndex?: number;
 }

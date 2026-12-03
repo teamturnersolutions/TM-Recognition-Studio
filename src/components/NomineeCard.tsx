@@ -1,19 +1,26 @@
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { processPhotoFile, processPhotoUrl } from '../media/photoProcessor';
+import type { NomineeTextField } from '../state/useRecognitionSession';
 import {
   CHAR_LIMITS,
   type NomineeInput,
   type UploadedPhoto,
 } from '../types/recognition';
+import type { TemplateLayoutMode } from '../types/template';
 
 interface NomineeCardProps {
   index: number;
   nominee: NomineeInput;
   urlDraft: string;
+  layoutMode: TemplateLayoutMode;
+  includeWinnerSlide: boolean;
   isWinner: boolean;
   nameError?: string;
+  locationError?: string;
+  recognizedForError?: string;
+  storyError?: string;
   photoError?: string;
-  onNameChange: (name: string) => void;
+  onFieldChange: (field: NomineeTextField, value: string) => void;
   onPhotoChange: (photo: UploadedPhoto | null) => void;
   onPhotoError: (error: string | null) => void;
   onUrlDraftChange: (value: string) => void;
@@ -24,10 +31,15 @@ export function NomineeCard({
   index,
   nominee,
   urlDraft,
+  layoutMode,
+  includeWinnerSlide,
   isWinner,
   nameError,
+  locationError,
+  recognizedForError,
+  storyError,
   photoError,
-  onNameChange,
+  onFieldChange,
   onPhotoChange,
   onPhotoError,
   onUrlDraftChange,
@@ -37,12 +49,19 @@ export function NomineeCard({
   const [isProcessingFile, setIsProcessingFile] = useState(false);
   const [isLoadingUrl, setIsLoadingUrl] = useState(false);
 
-  const remaining = CHAR_LIMITS.nomineeName - nominee.name.length;
+  const nameRemaining = CHAR_LIMITS.nomineeName - nominee.name.length;
+  const locationRemaining = CHAR_LIMITS.nomineeLocation - nominee.location.length;
+  const recognizedForRemaining = CHAR_LIMITS.category - nominee.recognizedFor.length;
+  const storyRemaining = CHAR_LIMITS.summary - nominee.story.length;
+
   const isBusy = isProcessingFile || isLoadingUrl;
+  const hasFieldError = Boolean(
+    nameError || locationError || recognizedForError || storyError,
+  );
+  const labelPrefix = layoutMode === 'card-deck' ? 'Card' : 'Nominee';
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    // Reset input value so selecting the same file again triggers onChange
     event.target.value = '';
     if (!file) {
       return;
@@ -89,9 +108,9 @@ export function NomineeCard({
   return (
     <div
       className={`flex flex-col rounded-xl border bg-slate-800/90 p-4 shadow-md transition ${
-        isWinner
+        includeWinnerSlide && isWinner
           ? 'border-[#e02424] ring-2 ring-[#b90404]/45'
-          : nameError
+          : hasFieldError
             ? 'border-red-500/80'
             : 'border-slate-700/90 hover:border-amber-500/40'
       }`}
@@ -101,24 +120,26 @@ export function NomineeCard({
           <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-slate-900 text-[11px] text-amber-300 ring-1 ring-amber-500/30">
             {index + 1}
           </span>
-          Nominee {index + 1}
+          {labelPrefix} {index + 1}
         </span>
 
-        <button
-          type="button"
-          onClick={onSelectWinner}
-          aria-pressed={isWinner}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
-            isWinner
-              ? 'bg-[#b90404] text-white shadow-xs'
-              : 'border border-slate-600 bg-slate-900 text-slate-200 hover:border-red-500/60 hover:text-white'
-          }`}
-        >
-          <span
-            className={`h-2 w-2 rounded-full ${isWinner ? 'bg-amber-300' : 'bg-slate-500'}`}
-          />
-          {isWinner ? 'Selected Winner' : 'Select as Winner'}
-        </button>
+        {includeWinnerSlide && (
+          <button
+            type="button"
+            onClick={onSelectWinner}
+            aria-pressed={isWinner}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition ${
+              isWinner
+                ? 'bg-[#b90404] text-white shadow-xs'
+                : 'border border-slate-600 bg-slate-900 text-slate-200 hover:border-red-500/60 hover:text-white'
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${isWinner ? 'bg-amber-300' : 'bg-slate-500'}`}
+            />
+            {isWinner ? 'Monthly Winner' : 'Select Winner'}
+          </button>
+        )}
       </div>
 
       {/* Live Photo Preview + Local Upload Controls */}
@@ -127,7 +148,7 @@ export function NomineeCard({
           {nominee.photo ? (
             <img
               src={nominee.photo.objectUrl}
-              alt={nominee.name ? `${nominee.name} portrait` : `Nominee ${index + 1} portrait`}
+              alt={nominee.name ? `${nominee.name} portrait` : `${labelPrefix} ${index + 1} portrait`}
               className="h-full w-full object-cover object-[50%_35%]"
             />
           ) : (
@@ -155,7 +176,7 @@ export function NomineeCard({
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             onChange={handleFileChange}
             className="hidden"
-            aria-label={`Upload photo for Nominee ${index + 1}`}
+            aria-label={`Upload photo for ${labelPrefix} ${index + 1}`}
           />
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -234,40 +255,143 @@ export function NomineeCard({
         </p>
       )}
 
-      {/* Nominee Name Input */}
-      <div className="mt-auto">
-        <div className="mb-1 flex items-center justify-between">
-          <label
-            htmlFor={`nominee-name-${index}`}
-            className="text-xs font-semibold text-slate-100"
-          >
-            Team Member Name <span className="text-red-400">*</span>
-          </label>
-          <span
-            className={`text-[11px] tabular-nums ${
-              remaining < 0 ? 'font-semibold text-red-400' : 'text-slate-400'
+      {/* Team Member Name */}
+      <div className="space-y-3">
+        <div>
+          <div className="mb-1 flex items-center justify-between">
+            <label
+              htmlFor={`nominee-name-${index}`}
+              className="text-xs font-semibold text-slate-100"
+            >
+              Team Member Name <span className="text-red-400">*</span>
+            </label>
+            <span
+              className={`text-[11px] tabular-nums ${
+                nameRemaining < 0 ? 'font-semibold text-red-400' : 'text-slate-400'
+              }`}
+            >
+              {nameRemaining} left
+            </span>
+          </div>
+          <input
+            id={`nominee-name-${index}`}
+            type="text"
+            maxLength={CHAR_LIMITS.nomineeName}
+            value={nominee.name}
+            onChange={(e) => onFieldChange('name', e.target.value)}
+            placeholder="e.g., Neil Terhune"
+            className={`w-full rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+              nameError
+                ? 'border-red-500/80 focus:border-red-400 focus:ring-red-900/50'
+                : 'border-slate-600 focus:border-amber-400/70 focus:ring-amber-500/20'
             }`}
-          >
-            {remaining} left
-          </span>
+          />
+          {nameError && (
+            <p role="alert" className="mt-1 text-xs text-red-400">
+              {nameError}
+            </p>
+          )}
         </div>
-        <input
-          id={`nominee-name-${index}`}
-          type="text"
-          maxLength={CHAR_LIMITS.nomineeName}
-          value={nominee.name}
-          onChange={(e) => onNameChange(e.target.value)}
-          placeholder={`Enter nominee ${index + 1} full name`}
-          className={`w-full rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
-            nameError
-              ? 'border-red-500/80 focus:border-red-400 focus:ring-red-900/50'
-              : 'border-slate-600 focus:border-amber-400/70 focus:ring-amber-500/20'
-          }`}
-        />
-        {nameError && (
-          <p role="alert" className="mt-1 text-xs text-red-400">
-            {nameError}
-          </p>
+
+        {/* Card-View Fields: Location, Recognized For, Recognition Story */}
+        {layoutMode === 'card-deck' && (
+          <>
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor={`nominee-location-${index}`}
+                  className="text-xs font-semibold text-slate-200"
+                >
+                  Location / Club / DC <span className="font-normal text-slate-400">(Optional)</span>
+                </label>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {locationRemaining} left
+                </span>
+              </div>
+              <input
+                id={`nominee-location-${index}`}
+                type="text"
+                maxLength={CHAR_LIMITS.nomineeLocation}
+                value={nominee.location}
+                onChange={(e) => onFieldChange('location', e.target.value)}
+                placeholder="e.g., DC 546 or Club #104"
+                className={`w-full rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+                  locationError
+                    ? 'border-red-500/80 focus:border-red-400 focus:ring-red-900/50'
+                    : 'border-slate-600 focus:border-amber-400/70 focus:ring-amber-500/20'
+                }`}
+              />
+              {locationError && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {locationError}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor={`nominee-recognized-${index}`}
+                  className="text-xs font-semibold text-slate-100"
+                >
+                  Recognized for: <span className="text-red-400">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {recognizedForRemaining} left
+                </span>
+              </div>
+              <input
+                id={`nominee-recognized-${index}`}
+                type="text"
+                maxLength={CHAR_LIMITS.category}
+                value={nominee.recognizedFor}
+                onChange={(e) => onFieldChange('recognizedFor', e.target.value)}
+                placeholder="e.g., Drive for Results"
+                className={`w-full rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+                  recognizedForError
+                    ? 'border-red-500/80 focus:border-red-400 focus:ring-red-900/50'
+                    : 'border-slate-600 focus:border-amber-400/70 focus:ring-amber-500/20'
+                }`}
+              />
+              {recognizedForError && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {recognizedForError}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor={`nominee-story-${index}`}
+                  className="text-xs font-semibold text-slate-100"
+                >
+                  The Recognition Story <span className="text-red-400">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {storyRemaining} left
+                </span>
+              </div>
+              <textarea
+                id={`nominee-story-${index}`}
+                rows={2}
+                maxLength={CHAR_LIMITS.summary}
+                value={nominee.story}
+                onChange={(e) => onFieldChange('story', e.target.value)}
+                placeholder="e.g., Took the time to sweep out dock plates"
+                className={`w-full resize-none rounded-lg border bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 ${
+                  storyError
+                    ? 'border-red-500/80 focus:border-red-400 focus:ring-red-900/50'
+                    : 'border-slate-600 focus:border-amber-400/70 focus:ring-amber-500/20'
+                }`}
+              />
+              {storyError && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {storyError}
+                </p>
+              )}
+            </div>
+          </>
         )}
       </div>
     </div>

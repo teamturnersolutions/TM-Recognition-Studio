@@ -3,10 +3,31 @@ import { BuilderView } from './components/BuilderView';
 import { Header } from './components/Header';
 import { PreviewExportView } from './components/PreviewExportView';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
-import { useRecognitionSession } from './state/useRecognitionSession';
+import {
+  useRecognitionSession,
+  type TemplateConstraints,
+} from './state/useRecognitionSession';
 import { loadTemplatePackage, loadTemplateRegistry } from './templates/templateLoader';
-import type { AppView } from './types/recognition';
+import { MAX_NOMINEE_COUNT, type AppView } from './types/recognition';
 import type { LoadedTemplatePackage } from './types/template';
+
+export function getTemplateConstraints(pkg: LoadedTemplatePackage): TemplateConstraints {
+  const layoutMode = pkg.manifest.layoutMode ?? 'grid';
+  if (layoutMode === 'card-deck') {
+    const maxNominees = pkg.manifest.maxNominees ?? MAX_NOMINEE_COUNT;
+    const defaultNominees = pkg.manifest.defaultNominees ?? 4;
+    return {
+      layoutMode: 'card-deck',
+      maxNominees,
+      defaultNominees: Math.min(maxNominees, Math.max(1, defaultNominees)),
+    };
+  }
+  return {
+    layoutMode: 'grid',
+    maxNominees: 6,
+    defaultNominees: 6,
+  };
+}
 
 export function App() {
   const [templates, setTemplates] = useState<LoadedTemplatePackage[]>([]);
@@ -32,7 +53,10 @@ export function App() {
         setTemplates(loaded);
         const firstTemplate = loaded[0];
         if (firstTemplate) {
-          session.setSelectedTemplateId(firstTemplate.manifest.id);
+          session.applyTemplate(
+            firstTemplate.manifest.id,
+            getTemplateConstraints(firstTemplate),
+          );
         }
         setTemplateLoadError(null);
       } catch (error) {
@@ -61,6 +85,14 @@ export function App() {
     templates.find((tpl) => tpl.manifest.id === session.state.selectedTemplateId) ??
     templates[0] ??
     null;
+
+  const handleTemplateChange = (templateId: string) => {
+    const target = templates.find((tpl) => tpl.manifest.id === templateId);
+    if (!target) {
+      return;
+    }
+    session.applyTemplate(target.manifest.id, getTemplateConstraints(target));
+  };
 
   const handleSelectView = (nextView: AppView) => {
     if (nextView === 'preview') {
@@ -110,6 +142,7 @@ export function App() {
                 session={session}
                 templates={templates}
                 activeTemplate={activeTemplate}
+                onTemplateChange={handleTemplateChange}
               />
             ) : (
               <PreviewExportView

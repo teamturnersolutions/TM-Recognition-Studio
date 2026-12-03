@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import cardsManifestJson from '../public/templates/bjs-spotlight-cards/manifest.json';
 import manifestJson from '../public/templates/bjs-spotlight/manifest.json';
 import { validateTemplateManifest } from '../src/templates/templateLoader';
 import type { NormalizedRect } from '../src/types/template';
@@ -54,5 +55,17 @@ describe('bjs-spotlight template manifest', () => {
         expect(rectsOverlap(allWinnerRects[i]!, allWinnerRects[j]!)).toBe(false);
       }
     }
+  });
+});
+
+describe('bjs-spotlight-cards template manifest', () => {
+  it('validates card-deck schema, winner banner, and non-overlapping winner banner vs card', () => {
+    const manifest = validateTemplateManifest(cardsManifestJson as unknown);
+    expect(manifest.id).toBe('bjs-spotlight-cards');
+    expect(manifest.layoutMode).toBe('card-deck');
+    expect(manifest.cardTheme).toBeDefined();
+    expect(
+      rectsOverlap(manifest.cardTheme!.winnerBanner.rect, manifest.cardTheme!.winnerBanner.cardRect),
+    ).toBe(false);
   });
 });

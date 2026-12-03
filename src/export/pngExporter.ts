@@ -1,6 +1,6 @@
-import { renderSlideToOffscreenCanvas } from '../engine/slideRenderer';
+import { buildSlideList, renderSlideToOffscreenCanvas } from '../engine/slideRenderer';
 import type { NormalizedRecognitionData } from '../types/recognition';
-import type { LoadedTemplatePackage, SlideKey } from '../types/template';
+import type { LoadedTemplatePackage, RenderedSlideSpec } from '../types/template';
 
 export function sanitizeFilenameSegment(input?: string): string {
   if (!input) {
@@ -56,7 +56,6 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   document.body.appendChild(anchor);
   anchor.click();
   document.body.removeChild(anchor);
-  // Release temporary object URL shortly after browser initiates download
   window.setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 1500);
@@ -65,16 +64,15 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 export async function renderSlidePngBlob(
   data: NormalizedRecognitionData,
   pkg: LoadedTemplatePackage,
-  slideKey: SlideKey,
+  slideSpec: RenderedSlideSpec,
 ): Promise<Blob> {
   if (document.fonts) {
     await document.fonts.ready;
   }
-  const offscreen = renderSlideToOffscreenCanvas(data, pkg, slideKey);
+  const offscreen = renderSlideToOffscreenCanvas(data, pkg, slideSpec);
   try {
     return await canvasToPngBlob(offscreen);
   } finally {
-    // Release backing store immediately after export
     offscreen.width = 0;
     offscreen.height = 0;
   }
@@ -83,10 +81,26 @@ export async function renderSlidePngBlob(
 export async function exportSlidePng(
   data: NormalizedRecognitionData,
   pkg: LoadedTemplatePackage,
-  slideKey: SlideKey,
+  slideSpec: RenderedSlideSpec,
 ): Promise<void> {
-  const blob = await renderSlidePngBlob(data, pkg, slideKey);
-  const base = slideKey === 'nominees' ? 'bjs-tm-nominees' : 'bjs-tm-of-the-month';
-  const filename = buildExportFilename(base, 'png', data.recognitionPeriod);
-  triggerBlobDownload(blob, filename);
+  const blob = await renderSlidePngBlob(data, pkg, slideSpec);
+  triggerBlobDownload(blob, buildExportFilename(slideSpec.filenameBase, 'png', data.recognitionPeriod));
+}
+
+export async function exportAllSlidesPng(
+  data: NormalizedRecognitionData,
+  pkg: LoadedTemplatePackage,
+): Promise<number> {
+  const slides = buildSlideList(data, pkg.manifest);
+  for (let i = 0; i < slides.length; i++) {
+    const slide = slides[i];
+    if (!slide) {
+      continue;
+    }
+    await exportSlidePng(data, pkg, slide);
+    if (i < slides.length - 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
+  }
+  return slides.length;
 }
