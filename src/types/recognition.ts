@@ -94,4 +94,4 @@ export interface ValidationResult {
   normalized: NormalizedRecognitionData | null;
 }
 
-export type AppView = 'builder' | 'preview';
+export type AppView = 'builder' | 'preview' | 'publications';

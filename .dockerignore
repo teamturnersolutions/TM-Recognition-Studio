@@ -2,12 +2,15 @@ node_modules
 dist
 .git
 .github
+.local-gcs
 .env
 .env.*
 *.log
 tests
 docs
+services
 MockData
 RunnersUP-TOP6.jpg
 WeeklyWinner.jpg
 TM Recognition Studio.md
+TM Recognition Studio — Publication & Digital Signage Expansion

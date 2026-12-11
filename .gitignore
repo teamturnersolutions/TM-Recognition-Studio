@@ -2,10 +2,12 @@
 node_modules/
 dist/
 .vite/
+.local-gcs/
 
-# Local environment and logs
+# Local environment and secrets (NEVER commit .env or .env.local)
 .env
 .env.*
+!.env.example
 *.log
 npm-debug.log*
 
@@ -13,6 +15,7 @@ npm-debug.log*
 MockData/
 RunnersUP-TOP6.jpg
 WeeklyWinner.jpg
+TM Recognition Studio — Publication & Digital Signage Expansion
 
 # OS and editor metadata
 .DS_Store

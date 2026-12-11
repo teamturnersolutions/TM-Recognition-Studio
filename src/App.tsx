@@ -3,6 +3,7 @@ import { BuilderView } from './components/BuilderView';
 import { Header } from './components/Header';
 import { PreviewExportView } from './components/PreviewExportView';
 import { ResetConfirmModal } from './components/ResetConfirmModal';
+import { PublicationManagerView } from './components/publication/PublicationManagerView';
 import {
   useRecognitionSession,
   type TemplateConstraints,
@@ -98,7 +99,7 @@ export function App() {
     if (nextView === 'preview') {
       session.attemptPreview();
     } else {
-      session.setView('builder');
+      session.setView(nextView);
     }
   };
 
@@ -137,20 +138,22 @@ export function App() {
 
         {!loadingTemplates && !templateLoadError && activeTemplate && (
           <>
-            {session.view === 'builder' ? (
+            {session.view === 'builder' && (
               <BuilderView
                 session={session}
                 templates={templates}
                 activeTemplate={activeTemplate}
                 onTemplateChange={handleTemplateChange}
               />
-            ) : (
+            )}
+            {session.view === 'preview' && (
               <PreviewExportView
                 validation={session.validation}
                 activeTemplate={activeTemplate}
                 onReturnToEdit={() => session.setView('builder')}
               />
             )}
+            {session.view === 'publications' && <PublicationManagerView />}
           </>
         )}
       </main>

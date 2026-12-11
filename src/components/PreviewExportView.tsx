@@ -4,6 +4,7 @@ import { exportCombinedPdf } from '../export/pdfExporter';
 import { exportAllSlidesPng, exportSlidePng } from '../export/pngExporter';
 import type { ValidationResult } from '../types/recognition';
 import type { LoadedTemplatePackage } from '../types/template';
+import { PublishModal } from './publication/PublishModal';
 
 interface PreviewExportViewProps {
   validation: ValidationResult;
@@ -20,6 +21,7 @@ export function PreviewExportView({
   const [exporting, setExporting] = useState<'current-png' | 'all-png' | 'pdf' | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -312,6 +314,36 @@ export function PreviewExportView({
           </p>
         )}
       </section>
+
+      {/* Publish to Digital Signage Action */}
+      <section className="rounded-xl border border-sky-500/30 bg-[#0d1726] p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-base font-bold text-white">
+              Publish to DC Digital Signage
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-300">
+              Distribute these {slides.length} {slides.length === 1 ? 'slide' : 'slides'} directly
+              to DC 546, DC 582, or DC 820 Skykit Web View signage displays.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={exporting !== null}
+            onClick={() => setPublishModalOpen(true)}
+            className="rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400/50 disabled:opacity-50"
+          >
+            Publish Slides &rarr;
+          </button>
+        </div>
+      </section>
+
+      <PublishModal
+        open={publishModalOpen}
+        data={normalizedData}
+        activeTemplate={activeTemplate}
+        onClose={() => setPublishModalOpen(false)}
+      />
     </div>
   );
 }

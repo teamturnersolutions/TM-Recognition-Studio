@@ -3,7 +3,14 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: tm-recognition-studio:0.1.0
+      args:
+        VITE_APP_ENV: ${VITE_APP_ENV:-development}
+        VITE_PUBLICATION_API_URL: ${VITE_PUBLICATION_API_URL:-http://localhost:8787}
+        VITE_PUBLICATION_STORAGE_BASE_URL: ${VITE_PUBLICATION_STORAGE_BASE_URL:-http://localhost:8787/storage}
+        VITE_ALLOWED_DCS: ${VITE_ALLOWED_DCS:-546,582,820}
+        VITE_SIGNAGE_REFRESH_HOURS: ${VITE_SIGNAGE_REFRESH_HOURS:-6}
+        VITE_SIGNAGE_SLIDE_DURATION_SECONDS: ${VITE_SIGNAGE_SLIDE_DURATION_SECONDS:-15}
+    image: tm-recognition-studio:0.4.0
     container_name: tm-recognition-studio
     restart: unless-stopped
     privileged: false
@@ -27,7 +34,47 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    # Optional: Mount an external read-only template directory to add or replace
-    # template packages without rebuilding the container image:
-    # volumes:
-    #   - ./custom-templates:/usr/share/nginx/html/templates:ro
+
+  tm-publish-api:
+    build:
+      context: ./services/publish-api
+      dockerfile: Dockerfile
+    image: tm-publish-api:0.1.0
+    container_name: tm-publish-api
+    restart: unless-stopped
+    privileged: false
+    user: "1000:1000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - path: ./.env.local
+        required: false
+    environment:
+      PORT: "8080"
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      LOCAL_STORAGE_DIR: /data/publications
+      GCS_BUCKET: ${GCS_BUCKET:-}
+      ALLOWED_DCS: ${ALLOWED_DCS:-546,582,820}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080,http://localhost:5173,https://teamturnersolutions.com}
+      PUBLISHER_PASSCODE: ${PUBLISHER_PASSCODE:-}
+    ports:
+      - "${PUBLISH_API_PORT:-8787}:8080"
+    volumes:
+      - publish_storage:/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    mem_limit: 128m
+    cpus: 0.50
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  publish_storage:

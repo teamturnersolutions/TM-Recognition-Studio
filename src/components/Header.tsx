@@ -57,6 +57,17 @@ export function Header({
           >
             2. Preview &amp; Export
           </button>
+          <button
+            type="button"
+            onClick={() => onSelectView('publications')}
+            className={`rounded-md px-3.5 py-2 text-sm font-medium transition ${
+              view === 'publications'
+                ? 'bg-slate-800 text-white ring-1 ring-slate-600'
+                : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+            }`}
+          >
+            3. Publications
+          </button>
 
           <div className="mx-1 hidden h-6 w-px bg-slate-800 sm:block" />
 

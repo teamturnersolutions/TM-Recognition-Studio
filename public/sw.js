@@ -1,8 +1,12 @@
-/* TM Recognition Studio Service Worker
- * Strictly caches ONLY static application shell assets and read-only template packages.
- * Never caches blob:, data:, POST requests, or any user recognition data.
+/* TM Spotlight Studio Service Worker
+ * - Caches static application shell assets and read-only template packages under APP_SHELL_CACHE_PREFIX.
+ * - Supports offline SPA navigation for both Studio (/) and Digital Signage routes (/546, /582, /820).
+ * - Explicitly preserves signage offline publication caches (tm-signage-pub-*, tm-signage-meta-*) across app upgrades.
+ * - Never caches blob:, data:, POST/PUT requests, or unfinished recognition form inputs.
  */
-const CACHE_NAME = 'tm-spotlight-studio-v0.3.1';
+const APP_SHELL_CACHE_PREFIX = 'tm-app-shell-';
+const LEGACY_APP_CACHE_PREFIXES = ['tm-spotlight-studio-', 'tm-recognition-studio-'];
+const CACHE_NAME = `${APP_SHELL_CACHE_PREFIX}v0.4.0`;
 
 const APP_SHELL_URLS = [
   '/',
@@ -28,14 +32,32 @@ const APP_SHELL_URLS = [
   /* __PRECACHE_ASSETS__ */
 ];
 
-function isApprovedCachePath(pathname) {
+function isSpaRoutePathname(pathname) {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  return clean === '/' || clean === '/index.html' || /^\/\d{3,4}$/.test(clean);
+}
+
+function isApprovedAppShellPath(pathname) {
   return (
-    pathname === '/' ||
-    pathname === '/index.html' ||
+    isSpaRoutePathname(pathname) ||
     pathname === '/manifest.webmanifest' ||
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/icons/') ||
     pathname.startsWith('/templates/')
+  );
+}
+
+function isStaleAppShellCacheKey(key) {
+  if (key === CACHE_NAME) {
+    return false;
+  }
+  // Never touch tm-signage-pub-* or tm-signage-meta-* offline publication caches!
+  if (key.startsWith('tm-signage-')) {
+    return false;
+  }
+  return (
+    key.startsWith(APP_SHELL_CACHE_PREFIX) ||
+    LEGACY_APP_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix))
   );
 }
 
@@ -55,7 +77,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => isStaleAppShellCacheKey(key))
             .map((staleKey) => caches.delete(staleKey)),
         ),
       )
@@ -74,18 +96,40 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (!isApprovedCachePath(url.pathname)) {
+  // Never intercept local dev storage mirror or API endpoints in service worker
+  if (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/storage/')) {
     return;
   }
 
-  // Network-first for HTML documents and template manifests/index so updates propagate cleanly while remaining offline-capable.
-  const isDynamicMeta =
-    request.mode === 'navigate' ||
-    url.pathname === '/' ||
-    url.pathname === '/index.html' ||
-    url.pathname.endsWith('.json');
+  if (!isApprovedAppShellPath(url.pathname)) {
+    return;
+  }
 
-  if (isDynamicMeta) {
+  const isNavigationOrSpaRoute =
+    request.mode === 'navigate' || isSpaRoutePathname(url.pathname);
+
+  if (isNavigationOrSpaRoute) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+          }
+          return networkResponse;
+        })
+        .catch(() =>
+          caches.match('/index.html').then(
+            (cachedShell) =>
+              cachedShell || new Response('Offline application shell unavailable', { status: 503 }),
+          ),
+        ),
+    );
+    return;
+  }
+
+  // Network-first for JSON manifests/registries
+  if (url.pathname.endsWith('.json')) {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
@@ -96,21 +140,15 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() =>
-          caches.match(request).then((cached) => {
-            if (cached) {
-              return cached;
-            }
-            if (request.mode === 'navigate') {
-              return caches.match('/index.html');
-            }
-            return new Response('Offline resource unavailable', { status: 503 });
-          }),
+          caches.match(request).then(
+            (cached) => cached || new Response('Offline resource unavailable', { status: 503 }),
+          ),
         ),
     );
     return;
   }
 
-  // Cache-first for immutable hashed assets, icons, template backgrounds, and local fonts.
+  // Cache-first for immutable hashed bundles, icons, template backgrounds, and local fonts
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) {

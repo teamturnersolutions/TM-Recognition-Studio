@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "node --env-file-if-exists=.env.local --experimental-strip-types services/publish-api/src/server.ts",
     "build": "tsc -b && vite build && node scripts/inject-sw-precache.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
